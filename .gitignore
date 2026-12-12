@@ -1,0 +1,13 @@
+# Dependencias y compilados pesados (NO subir)
+node_modules/
+dist/
+dist-ssr/
+
+# Logs y archivos temporales del sistema
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Overrides privados locales opcionales (sí se sube .env con la configuración de red)
+*.local
