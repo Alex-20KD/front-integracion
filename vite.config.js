@@ -113,7 +113,11 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api': proxyRule,
         '/sanctum': proxyRule,
-        '/health': proxyRule,
+        // /health-check es una ruta del SPA: no debe reenviarse al backend.
+        '/health': {
+          ...proxyRule,
+          bypass: (req) => (req.url?.startsWith('/health-check') ? '/index.html' : undefined),
+        },
         '/up': proxyRule,
         '/lb-health': proxyRule,
         '/triage/doctor/cie10': proxyRule,

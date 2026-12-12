@@ -161,7 +161,7 @@ export default function HealthDashboardPage() {
       {
         id: 'frontend',
         name: '1. Servidor Frontend Web (Interfaz React)',
-        host: 'lenovo-ipslim3-c · 100.114.63.6:8080',
+        host: typeof window !== 'undefined' ? window.location.host : 'localhost',
         endpoint: 'Cliente local activo en navegador',
         icon: Monitor,
         state: 'connected', // Siempre conectado porque está renderizando esta vista
@@ -172,7 +172,7 @@ export default function HealthDashboardPage() {
       {
         id: 'nginx',
         name: '2. Proxy Inverso y Balanceador NGINX',
-        host: 'lenovo-ipslim3-c · 100.114.63.6:8088',
+        host: 'desktop-9bjbvoa · 100.108.93.56:8088',
         endpoint: 'GET /lb-health',
         icon: Layers,
         state: !lbState

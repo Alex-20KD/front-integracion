@@ -116,9 +116,12 @@ const server = http.createServer(async (req, res) => {
     url.startsWith('/api/') ||
     url === '/api' ||
     url.startsWith('/sanctum/') ||
-    url.startsWith('/health') ||
-    url.startsWith('/up') ||
-    url.startsWith('/lb-health') ||
+    url === '/health' ||
+    url.startsWith('/health?') ||
+    url === '/up' ||
+    url.startsWith('/up?') ||
+    url === '/lb-health' ||
+    url.startsWith('/lb-health?') ||
     url.startsWith('/triage/doctor/cie10') ||
     url.startsWith('/triage/doctor/medications')
   ) {
@@ -152,8 +155,8 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`\n=============================================================`);
-  console.log(`  NODO FRONTEND MEDTRIAJE (lenovo-ipslim3-c · 100.114.63.6)`);
+  console.log(`  NODO FRONTEND MEDTRIAJE (desktop-9bjbvoa · 100.108.93.56)`);
   console.log(`  Servidor Frontend: http://0.0.0.0:${PORT}`);
-  console.log(`  Proxy NGINX Unificado: http://100.114.63.6:8088 (fallback http://localhost:8088)`);
+  console.log(`  Proxy NGINX Unificado: http://100.108.93.56:8088 (fallback http://localhost:8088)`);
   console.log(`=============================================================\n`);
 });
