@@ -11,13 +11,13 @@ export const BACKEND_PRESETS = [
   },
   {
     id: 'tailscale-proxy',
-    label: 'lenovo-ipslim3-c · Proxy NGINX en Tailscale',
-    url: 'http://100.114.63.6:8088/api',
+    label: 'desktop-9bjbvoa · Proxy NGINX en Tailscale',
+    url: 'http://100.108.93.56:8088/api',
     description: 'Entrada unificada en Tailscale (balancea hacia 100.123.155.113:8080 y :8081)',
   },
   {
     id: 'localhost-proxy',
-    label: 'lenovo-ipslim3-c · Fallback Local Proxy NGINX',
+    label: 'desktop-9bjbvoa · Fallback Local Proxy NGINX',
     url: 'http://localhost:8088/api',
     description: 'Acceso local al proxy NGINX en puerto 8088 en esta máquina',
   },

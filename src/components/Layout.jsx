@@ -495,7 +495,7 @@ export default function Layout({ children }) {
               <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5 leading-relaxed">
                 Valor predeterminado (<code className="font-mono font-semibold text-slate-800">frontend/.env</code>):{' '}
                 <code className="font-mono text-teal-700 font-semibold">{getDefaultBackendUrl()}</code>. Al acceder por{' '}
-                <code className="font-mono">http://100.114.63.6:8088</code> o{' '}
+                <code className="font-mono">http://100.108.93.56:8088</code> o{' '}
                 <code className="font-mono">http://localhost:8088</code>, NGINX unifica Frontend y{' '}
                 <code className="font-mono">/api</code> bajo el mismo origen.
               </div>
@@ -509,7 +509,7 @@ export default function Layout({ children }) {
                     type="text"
                     value={customUrlInput}
                     onChange={(e) => setCustomUrlInput(e.target.value)}
-                    placeholder="/api o http://100.114.63.6:8088/api"
+                    placeholder="/api o http://100.108.93.56:8088/api"
                     className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-500"
                   />
                   <button

@@ -2,14 +2,14 @@
  * Servicio HTTP centralizado para MedTriaje sobre Tailscale.
  *
  * Topología:
- * - lenovo-ipslim3-c (100.114.63.6): Proxy Inverso NGINX (:8088) + Frontend (:8080)
+ * - desktop-9bjbvoa (100.108.93.56): Proxy Inverso NGINX (:8088) + Frontend (:8080)
  * - cachyos-x8664    (100.123.155.113): Backend Laravel (:8080 y :8081)
  * - void             (100.90.47.78): Base de Datos MySQL (:3306)
  *
  * Características:
  * - Por defecto utiliza VITE_API_BASE_URL=/api (mismo origen a través de NGINX :8088)
  *   para evitar cualquier bloqueo CORS o de cookies con Laravel Sanctum.
- * - Soporta también URLs explícitas (http://100.114.63.6:8088/api o http://localhost:8088/api).
+ * - Soporta también URLs explícitas (http://100.108.93.56:8088/api o http://localhost:8088/api).
  * - Inyecta siempre X-Request-ID (crypto.randomUUID()) y captura X-Upstream-Addr / X-Upstream-Status.
  */
 
@@ -33,7 +33,7 @@ const DEFAULT_DIRECT_FETCH = String(import.meta.env.VITE_DIRECT_FETCH || 'false'
 /**
  * Normaliza un valor de base URL:
  * - '/api' o '' -> '' (mismo origen relativo)
- * - 'http://100.114.63.6:8088/api' -> 'http://100.114.63.6:8088'
+ * - 'http://100.108.93.56:8088/api' -> 'http://100.108.93.56:8088'
  * - 'http://localhost:8088/api' -> 'http://localhost:8088'
  */
 function normalizeOriginTarget(value) {
@@ -78,7 +78,7 @@ export function getDefaultBackendUrl() {
 
 /**
  * Devuelve '' cuando está en modo mismo origen (/api relativo al proxy NGINX :8088),
- * o una URL base explícita (ej. 'http://100.114.63.6:8088') si se sobreescribió.
+ * o una URL base explícita (ej. 'http://100.108.93.56:8088') si se sobreescribió.
  */
 export function getBackendUrl() {
   const saved = localStorage.getItem(STORAGE_TARGET_OVERRIDE);
@@ -149,7 +149,7 @@ function buildTransportTarget(path) {
 
   // Caso principal (Recomendado): VITE_API_BASE_URL=/api -> ruta relativa mismo origen
   if (!explicitOrigin) {
-    const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'http://100.114.63.6:8088';
+    const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'http://100.108.93.56:8088';
     return {
       fetchUrl: normalizedPath,
       extraHeaders: {},
