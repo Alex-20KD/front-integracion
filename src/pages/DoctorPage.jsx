@@ -427,7 +427,7 @@ export default function DoctorPage() {
       ros: Object.fromEntries(
         Object.entries(ros).filter(([, value]) => value === 'sin_patologia' || value === 'alterado')
       ),
-      ros_notes: rosNotes.trim() || null,
+      ros_notes: Object.values(ros).includes('alterado') ? rosNotes.trim() || null : null,
       prescriptions: prescriptions.map((p) => ({
         generic_name: p.generic_name.trim(),
         concentration: p.concentration.trim(),
