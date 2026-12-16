@@ -94,7 +94,6 @@ function dynamicBackendProxyPlugin() {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  // Cuando se accede directo a :8080, reenvía al proxy NGINX unificado local en :8088
   const proxyTarget = (env.VITE_PROXY_TARGET || 'http://127.0.0.1:8088').replace(/\/+$/, '');
   const port = Number(env.VITE_PORT || 8080);
 
@@ -106,10 +105,38 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss(), dynamicBackendProxyPlugin()],
+    optimizeDeps: {
+      include: ['react', 'react-dom', 'react-router-dom', 'lucide-react'],
+    },
+    build: {
+      target: 'es2020',
+      cssCodeSplit: true,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/react') || id.includes('node_modules/react-dom') || id.includes('node_modules/react-router')) {
+              return 'vendor-react';
+            }
+            if (id.includes('node_modules/lucide-react')) {
+              return 'vendor-icons';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       host: '0.0.0.0',
       port,
       strictPort: true,
+      warmup: {
+        clientFiles: [
+          './src/main.jsx',
+          './src/App.jsx',
+          './src/components/Layout.jsx',
+          './src/pages/HomePage.jsx',
+        ],
+      },
       proxy: {
         '/api': proxyRule,
         '/sanctum': proxyRule,

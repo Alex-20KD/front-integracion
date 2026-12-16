@@ -1,256 +1,247 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity,
   ArrowRight,
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
   FileBarChart2,
-  FileText,
   HeartPulse,
   LogIn,
-  Send,
   ShieldCheck,
   Stethoscope,
   UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getRoleLabel } from '../data/catalogs';
+import { prefetchRoute } from '../routes/prefetch';
 
 const CLINICAL_STAGES = [
   {
-    step: 'Etapa 01',
-    title: 'Enfermería y Triaje',
+    step: 'Estación 01',
+    title: 'Triaje y Signos Vitales',
     roleKey: 'nurse',
     roleBadge: 'Enfermería',
     to: '/enfermeria',
     icon: HeartPulse,
-    accentBg: 'bg-teal-50 text-teal-700 border-teal-200',
-    iconBg: 'from-teal-500 to-emerald-600',
+    topBorder: 'border-t-teal-600',
+    iconBox: 'bg-teal-50 text-teal-700 border-teal-200',
     description:
-      'Búsqueda rápida de paciente por cédula, toma de signos vitales con validación fisiológica y cálculo automático de IMC.',
-    highlights: ['Presión arterial, FC, FR y temperatura', 'Semáforo fisiológico en tiempo real', 'Estado pendiente para cita'],
+      'Identificación del paciente por cédula, valoración antropométrica (peso, talla, IMC) y control de signos vitales previo a la consulta.',
+    items: ['Presión arterial, pulso y temperatura', 'Clasificación fisiológica inmediata', 'Disponible en cola para admisión'],
   },
   {
-    step: 'Etapa 02',
-    title: 'Recepción y Citas',
+    step: 'Estación 02',
+    title: 'Admisión y Agendamiento',
     roleKey: 'reception',
-    roleBadge: 'Recepción',
+    roleBadge: 'Admisión',
     to: '/recepcion',
     icon: CalendarClock,
-    accentBg: 'bg-sky-50 text-sky-700 border-sky-200',
-    iconBg: 'from-sky-500 to-blue-600',
+    topBorder: 'border-t-sky-600',
+    iconBox: 'bg-sky-50 text-sky-700 border-sky-200',
     description:
-      'Asignación de turno médico por especialidad y vinculación automática del último registro de triaje del paciente.',
-    highlights: ['Control de disponibilidad horaria', 'Vinculación automática de triaje', 'Filtros por fecha y estado'],
+      'Asignación de consultorio y médico especialista según disponibilidad horaria del día, vinculando el registro de triaje.',
+    items: ['Asignación por especialidad médica', 'Enlace automático de signos vitales', 'Control de agenda diaria'],
   },
   {
-    step: 'Etapa 03',
-    title: 'Consulta Médica',
+    step: 'Estación 03',
+    title: 'Consulta Externa (Form. 002)',
     roleKey: 'doctor',
-    roleBadge: 'Médico',
+    roleBadge: 'Médico Tratante',
     to: '/medico',
     icon: Stethoscope,
-    accentBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    iconBg: 'from-indigo-500 to-violet-600',
+    topBorder: 'border-t-indigo-600',
+    iconBox: 'bg-indigo-50 text-indigo-700 border-indigo-200',
     description:
-      'Atención clínica integral con catálogo CIE-10, antecedentes, prescripción farmacológica, historial y Formulario 002 en PDF.',
-    highlights: ['Validación clínica MSP (3ra persona)', 'Catálogo CIE-10 y vademécum', 'Emisión y vista previa PDF 002'],
+      'Registro de anamnesis, examen físico, codificación diagnóstica CIE-10, receta médica DCI y emisión del Formulario 002 MSP.',
+    items: ['Redacción clínica normativa MSP', 'Codificación CIE-10 y vademécum DCI', 'Expediente e impresión PDF 002'],
   },
+];
+
+const VITAL_REFERENCES = [
+  { label: 'Presión Arterial', range: '90/60 – 120/80 mmHg', note: 'Adulto normotenso' },
+  { label: 'Frecuencia Cardíaca', range: '60 – 100 lpm', note: 'En reposo' },
+  { label: 'Frec. Respiratoria', range: '12 – 20 rpm', note: 'Eupnea adulto' },
+  { label: 'Temperatura Corporal', range: '36.1 – 37.2 °C', note: 'Afebril' },
+  { label: 'IMC Nutricional', range: '18.5 – 24.9 kg/m²', note: 'Normopeso OMS/MSP' },
 ];
 
 export default function HomePage() {
   const { isAuthenticated, staff, role, doctorId } = useAuth();
 
-  const primaryRouteForRole =
+  const primaryAction =
     role === 'nurse'
-      ? { to: '/enfermeria', label: 'Ir a Enfermería y Triaje' }
+      ? { to: '/enfermeria', label: 'Abrir Estación de Triaje' }
       : role === 'reception'
-      ? { to: '/recepcion', label: 'Ir a Recepción y Citas' }
+      ? { to: '/recepcion', label: 'Abrir Admisión y Citas' }
       : role === 'doctor'
-      ? { to: '/medico', label: 'Ir a Consulta Médica' }
+      ? { to: '/medico', label: 'Abrir Consultorio Médico' }
       : null;
 
   return (
-    <div className="space-y-8">
-      {/* Hero institucional clínico limpio */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-900 via-slate-900 to-slate-900 text-white p-7 sm:p-10 shadow-lg border border-teal-800/40">
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
-          <div className="space-y-4 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-400/15 border border-teal-300/25 text-teal-200 text-xs font-bold">
-              <ShieldCheck className="w-3.5 h-3.5 text-teal-300" />
-              <span>Sistema Clínico de Atención Ambulatoria · Estándar MSP Formulario 002</span>
+    <div className="space-y-6">
+      {/* Cabecera clínica institucional luminosa y profesional */}
+      <section className="clinical-panel p-6 sm:p-8 border-l-4 border-l-teal-700">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div className="space-y-3 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold">
+              <ShieldCheck className="w-3.5 h-3.5 text-teal-700" />
+              <span>Unidad de Atención Ambulatoria · Normativa SNS-MSP Ecuador (HCU Form. 002)</span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-              Gestión Integral de Triaje, Citas y Consulta Médica
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">
+              Sistema Clínico de Triaje, Admisión y Consulta Externa
             </h1>
 
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-              Plataforma clínica unificada para coordinar el ingreso por enfermería, el agendamiento en recepción y la
-              valoración médica con historial clínico y reportes oficiales en PDF.
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Gestione de forma ordenada el circuito asistencial del paciente desde su ingreso en enfermería hasta el
+              cierre de la historia clínica y emisión del respaldo documental médico.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              {isAuthenticated && primaryRouteForRole ? (
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {isAuthenticated && primaryAction ? (
                 <Link
-                  to={primaryRouteForRole.to}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-teal-400 hover:bg-teal-300 text-slate-950 text-sm font-extrabold shadow-md transition"
+                  to={primaryAction.to}
+                  onMouseEnter={() => prefetchRoute(primaryAction.to)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold shadow-xs transition"
                 >
-                  <span>{primaryRouteForRole.label}</span>
+                  <span>{primaryAction.label}</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               ) : (
                 <Link
                   to="/login"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-teal-400 hover:bg-teal-300 text-slate-950 text-sm font-extrabold shadow-md transition"
+                  onMouseEnter={() => prefetchRoute('/login')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold shadow-xs transition"
                 >
                   <LogIn className="w-4 h-4" />
-                  <span>Iniciar Sesión de Personal</span>
+                  <span>Iniciar Turno Asistencial</span>
                 </Link>
               )}
 
               <Link
                 to="/solicitudes"
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-sm font-bold transition"
+                onMouseEnter={() => prefetchRoute('/solicitudes')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-sm font-semibold transition"
               >
-                <Send className="w-4 h-4 text-teal-300" />
-                <span>Solicitudes y Seguimiento</span>
+                <ClipboardCheck className="w-4 h-4 text-teal-700" />
+                <span>Interconsultas y Solicitudes</span>
               </Link>
             </div>
           </div>
 
-          {/* Tarjeta lateral de estado de turno / acceso */}
-          <div className="lg:w-80 shrink-0 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-5 space-y-4">
+          {/* Ficha de turno del profesional */}
+          <div className="lg:w-80 shrink-0 rounded-2xl bg-slate-50 border border-slate-200 p-5 space-y-3">
             {isAuthenticated ? (
               <>
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-teal-400/20 border border-teal-300/30 flex items-center justify-center text-teal-200">
+                  <div className="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0">
                     <UserCheck className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[11px] uppercase tracking-wider text-teal-300 font-bold">Turno Clínico Activo</p>
-                    <p className="font-extrabold text-base text-white truncate">{staff?.name || 'Personal'}</p>
-                    <p className="text-xs text-slate-300 truncate">{staff?.email}</p>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700">Profesional en Turno</p>
+                    <p className="text-sm font-extrabold text-slate-900 truncate">{staff?.name || 'Personal Clínico'}</p>
+                    <p className="text-xs text-slate-500 truncate">{staff?.email}</p>
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-xs bg-slate-950/40 rounded-xl px-3.5 py-2.5 border border-white/10">
-                  <span className="text-slate-300">Rol autorizado</span>
-                  <span className="font-extrabold text-teal-300 uppercase">
+                <div className="flex items-center justify-between text-xs bg-white rounded-xl px-3 py-2 border border-slate-200">
+                  <span className="text-slate-500 font-medium">Perfil habilitado</span>
+                  <span className="font-bold text-teal-800">
                     {getRoleLabel(role)}
                     {doctorId ? ` · #${doctorId}` : ''}
                   </span>
                 </div>
                 <Link
                   to="/login"
-                  className="block text-center text-xs font-semibold text-teal-200 hover:text-white underline underline-offset-4"
+                  onMouseEnter={() => prefetchRoute('/login')}
+                  className="block text-center text-xs font-semibold text-teal-700 hover:text-teal-900"
                 >
-                  Cambiar cuenta o rol clínico
+                  Cambiar usuario de turno →
                 </Link>
               </>
             ) : (
               <>
-                <div className="space-y-1">
-                  <p className="text-xs uppercase tracking-wider text-teal-300 font-bold">Control de Acceso por Rol</p>
-                  <p className="text-sm font-bold text-white">Autenticación Segura para Personal</p>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Ingresa con tus credenciales de Enfermería, Recepción o Médico para habilitar los módulos clínicos
-                    protegidos.
-                  </p>
-                </div>
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Estado de Turno</p>
+                <p className="text-sm font-bold text-slate-900">Sin sesión clínica iniciada</p>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Autentíquese con su credencial de Enfermería, Admisión o Médico para operar en las estaciones
+                  asistenciales.
+                </p>
                 <Link
                   to="/login"
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 text-xs font-extrabold transition"
+                  onMouseEnter={() => prefetchRoute('/login')}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
                 >
                   <LogIn className="w-3.5 h-3.5" />
-                  <span>Acceder al Portal</span>
+                  <span>Ingresar Credenciales</span>
                 </Link>
               </>
             )}
-
-            <div className="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-300">
-              <span>¿Verificar servidores y red?</span>
-              <Link
-                to="/health-check"
-                className="inline-flex items-center gap-1 font-bold text-teal-300 hover:text-teal-200"
-              >
-                <Activity className="w-3.5 h-3.5" />
-                <span>Abrir Health Check</span>
-              </Link>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* Circuito Clínico Principal (3 Etapas) */}
-      <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-teal-700">
-              Flujo Operativo de Atención
-            </span>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
-              Módulos Clínicos del Sistema
-            </h2>
-          </div>
-          <p className="text-xs text-slate-500">
-            Selecciona el área correspondiente a tu función dentro de la unidad médica.
-          </p>
+      {/* Las 3 Estaciones Asistenciales */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+            Circuito de Atención al Paciente
+          </h2>
+          <span className="text-xs text-slate-500 hidden sm:inline">
+            Flujo secuencial estandarizado para consulta ambulatoria
+          </span>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           {CLINICAL_STAGES.map((stage) => {
             const Icon = stage.icon;
-            const isMyRole = role === stage.roleKey;
+            const isActiveRole = role === stage.roleKey;
+
             return (
               <Link
                 key={stage.to}
                 to={stage.to}
-                className={`group rounded-3xl bg-white p-6 border transition flex flex-col justify-between gap-5 shadow-2xs hover:shadow-md ${
-                  isMyRole
-                    ? 'border-teal-500 ring-2 ring-teal-500/20'
-                    : 'border-slate-200 hover:border-teal-300'
+                onMouseEnter={() => prefetchRoute(stage.to)}
+                className={`group clinical-panel border-t-4 ${stage.topBorder} p-6 flex flex-col justify-between gap-5 hover:shadow-md transition ${
+                  isActiveRole ? 'ring-2 ring-teal-600/25' : ''
                 }`}
               >
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div
-                      className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${stage.iconBg} text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition`}
-                    >
-                      <Icon className="w-6 h-6" />
+                  <div className="flex items-center justify-between gap-2">
+                    <div className={`w-10 h-10 rounded-xl border flex items-center justify-center ${stage.iconBox}`}>
+                      <Icon className="w-5 h-5" />
                     </div>
                     <div className="flex items-center gap-1.5">
-                      {isMyRole && (
-                        <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                          Tu área activa
+                      {isActiveRole && (
+                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                          Su Estación
                         </span>
                       )}
-                      <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${stage.accentBg}`}>
-                        {stage.step} · {stage.roleBadge}
+                      <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-md">
+                        {stage.step}
                       </span>
                     </div>
                   </div>
 
                   <div>
-                    <h3 className="text-lg font-extrabold text-slate-900 group-hover:text-teal-700 transition">
+                    <h3 className="text-base font-extrabold text-slate-900 group-hover:text-teal-700 transition">
                       {stage.title}
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">{stage.description}</p>
+                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">{stage.description}</p>
                   </div>
 
                   <ul className="space-y-1.5 pt-1">
-                    {stage.highlights.map((item, idx) => (
+                    {stage.items.map((it, idx) => (
                       <li key={idx} className="flex items-center gap-2 text-xs text-slate-700">
                         <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                        <span>{item}</span>
+                        <span>{it}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-teal-700">
-                  <span>Abrir módulo de {stage.roleBadge}</span>
+                <div className="pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-teal-700">
+                  <span>Ingresar a {stage.roleBadge}</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
                 </div>
               </Link>
@@ -259,71 +250,54 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Servicios adicionales y diagnóstico separado */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <Link
-          to="/solicitudes"
-          className="group bg-white rounded-3xl border border-slate-200 hover:border-teal-300 p-5 shadow-2xs hover:shadow-sm transition flex items-start gap-4"
-        >
-          <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
-            <ClipboardCheck className="w-5 h-5" />
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h3 className="font-extrabold text-sm text-slate-900 group-hover:text-teal-700">
-                Solicitudes y Seguimiento
+      {/* Guía clínica rápida de referencia MSP + Gestión */}
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 clinical-panel p-5 sm:p-6 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">
+                Valores de Referencia · Triaje Adulto en Reposo
               </h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
-                Público
-              </span>
+              <p className="text-xs text-slate-500">
+                Parámetros clínicos orientativos empleados en la validación automática de enfermería
+              </p>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Emite solicitudes clínicas y consulta su estado de auditoría y notificación mediante código de seguimiento.
-            </p>
+            <span className="text-[11px] font-mono font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded">
+              Guía MSP
+            </span>
           </div>
-        </Link>
 
-        <Link
-          to="/reportes"
-          className="group bg-white rounded-3xl border border-slate-200 hover:border-teal-300 p-5 shadow-2xs hover:shadow-sm transition flex items-start gap-4"
-        >
-          <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">
-            <FileBarChart2 className="w-5 h-5" />
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-1">
+            {VITAL_REFERENCES.map((ref) => (
+              <div key={ref.label} className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                <p className="text-[11px] font-semibold text-slate-500">{ref.label}</p>
+                <p className="text-xs font-mono font-extrabold text-slate-900 mt-1">{ref.range}</p>
+                <p className="text-[10px] text-teal-700 font-medium mt-0.5">{ref.note}</p>
+              </div>
+            ))}
           </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h3 className="font-extrabold text-sm text-slate-900 group-hover:text-teal-700">
-                Reportes y Formulario 002
-              </h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700">
-                Médico / Rec.
-              </span>
-            </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Consulta reportes operativos y accede a la descarga de expedientes clínicos PDF desde almacenamiento seguro.
-            </p>
-          </div>
-        </Link>
+        </div>
 
-        <Link
-          to="/health-check"
-          className="group bg-slate-900 hover:bg-slate-800 text-white rounded-3xl border border-slate-800 p-5 shadow-2xs hover:shadow-sm transition flex items-start gap-4"
-        >
-          <div className="w-10 h-10 rounded-2xl bg-teal-500/20 text-teal-300 flex items-center justify-center shrink-0">
-            <Activity className="w-5 h-5" />
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h3 className="font-extrabold text-sm text-white group-hover:text-teal-300 transition">
-                Health Check de Conexiones
-              </h3>
-              <FileText className="w-3.5 h-3.5 text-slate-400 ml-auto" />
+        <div className="clinical-panel p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="w-9 h-9 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center">
+              <FileBarChart2 className="w-4 h-4" />
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Página dedicada para verificar qué servidores (Proxy NGINX, API Laravel, MySQL y Storage) están levantados.
+            <h3 className="text-sm font-extrabold text-slate-900 pt-1">Reportes y Productividad</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Consulte el consolidado de atención médica y descargue respaldos PDF del Formulario 002 desde los
+              expedientes finalizados.
             </p>
           </div>
-        </Link>
+          <Link
+            to="/reportes"
+            onMouseEnter={() => prefetchRoute('/reportes')}
+            className="inline-flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/70 text-xs font-bold text-slate-800 transition"
+          >
+            <span>Abrir Reportes Clínicos</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </section>
     </div>
   );

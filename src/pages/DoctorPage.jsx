@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Activity,
   CheckCircle2,
   ClipboardCheck,
   Download,
@@ -11,25 +12,43 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldAlert,
   Sparkles,
   Stethoscope,
   Trash2,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import {
+  SEEDED_PATIENTS,
+  formatClinicalDate,
+  getPatientDisplay,
+  getRoleLabel,
+} from '../data/catalogs';
 import {
   CHRONIC_CONDITIONS,
   CIE10_CATALOG,
   DIAGNOSIS_TYPES,
   MEDICATIONS_CATALOG,
-  SEEDED_PATIENTS,
   checkFirstPersonAnamnesis,
-  formatClinicalDate,
-  getPatientDisplay,
-  getRoleLabel,
-} from '../data/catalogs';
+} from '../data/medicalCatalogs';
 import { apiDownloadPdf, apiRequest } from '../services/api';
 import AlertBanner from '../components/AlertBanner';
+import PageHeader from '../components/ui/PageHeader';
+
+function getStatusBadge(status) {
+  if (status === 'completed') {
+    return {
+      label: 'Atendida',
+      cls: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    };
+  }
+  return {
+    label: 'En espera',
+    cls: 'bg-sky-50 text-sky-800 border-sky-200',
+  };
+}
 
 export default function DoctorPage() {
   const { isAuthenticated, role, doctorId } = useAuth();
@@ -119,6 +138,11 @@ export default function DoctorPage() {
 
   const firstPersonWarning = useMemo(() => checkFirstPersonAnamnesis(anamnesis), [anamnesis]);
 
+  const selectedAppointmentObj = useMemo(
+    () => appointments.find((a) => String(a.id) === String(selectedApptId)) || null,
+    [appointments, selectedApptId]
+  );
+
   // Consulta en vivo opcional contra el catálogo remoto en MySQL (void) vía backend Laravel
   useEffect(() => {
     const q = cieSearch.trim();
@@ -194,17 +218,18 @@ export default function DoctorPage() {
     return unique;
   }, [medSearch, remoteMedications]);
 
+  const agendaStats = useMemo(() => {
+    const total = appointments.length;
+    const pending = appointments.filter((a) => a.status === 'scheduled').length;
+    const completed = appointments.filter((a) => a.status === 'completed').length;
+    return { total, pending, completed };
+  }, [appointments]);
+
   const startAttendAppointment = (appt) => {
     setSelectedApptId(String(appt.id));
     setCompleteError(null);
     setCompletedResponse(null);
     setActiveTab('attend');
-  };
-
-  const openPatientHistory = async (userId) => {
-    setHistoryPatientId(String(userId));
-    setActiveTab('history');
-    await fetchPatientHistory(userId);
   };
 
   const fetchPatientHistory = async (explicitUserId) => {
@@ -221,6 +246,12 @@ export default function DoctorPage() {
     } finally {
       setLoadingHistory(false);
     }
+  };
+
+  const openPatientHistory = async (userId) => {
+    setHistoryPatientId(String(userId));
+    setActiveTab('history');
+    await fetchPatientHistory(userId);
   };
 
   const handleOpenPdf = async (appointmentId, downloadOnly = false) => {
@@ -391,63 +422,68 @@ export default function DoctorPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <span className="text-xs font-extrabold uppercase tracking-wider text-teal-700">
-            Paso 3 del Flujo Clínico · Rol requerido: doctor {doctorId ? `(Doctor #${doctorId})` : ''}
-          </span>
-          <h1 className="text-2xl font-extrabold text-slate-900 mt-1">
-            Consulta Médica, Formulario 002 (PDF) e Historial
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Agenda del día, atención clínica con CIE-10 y vademécum, evento{' '}
-            <code className="font-mono text-xs">CitaCompletada</code>, streaming PDF e historial del paciente.
-          </p>
-        </div>
-
-        {/* Pestañas internas */}
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start">
-          <button
-            type="button"
-            onClick={() => setActiveTab('agenda')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              activeTab === 'agenda' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Mis Citas Hoy
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('attend')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              activeTab === 'attend' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Atender Cita
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('history')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              activeTab === 'history' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Historial Clínico
-          </button>
-        </div>
-      </div>
+    <div className="space-y-5 animate-fade-in">
+      <PageHeader
+        badge={`Estación 03 · Consultorio Médico${doctorId ? ` · Médico #${doctorId}` : ''}`}
+        code="SNS-MSP / HCU-form.002"
+        title="Consulta Externa e Historia Clínica"
+        description="Evaluación médica ambulatoria bajo normativa MSP Ecuador: anamnesis objetiva, codificación diagnóstica CIE-10, vademécum farmacológico y emisión de Formulario 002 (PDF)."
+        icon={Stethoscope}
+        actions={
+          <div className="flex items-center gap-1 bg-slate-100 border border-slate-200/80 p-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setActiveTab('agenda')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                activeTab === 'agenda'
+                  ? 'bg-white text-teal-800 shadow-xs border border-slate-200/70'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Agenda del Día ({agendaStats.total})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('attend')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                activeTab === 'attend'
+                  ? 'bg-white text-teal-800 shadow-xs border border-slate-200/70'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Formulario 002
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('history')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                activeTab === 'history'
+                  ? 'bg-white text-teal-800 shadow-xs border border-slate-200/70'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Expediente HCU
+            </button>
+          </div>
+        }
+      />
 
       {(!isAuthenticated || role !== 'doctor') && (
-        <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
-          <div>
-            <strong>Control de acceso:</strong>{' '}
-            {!isAuthenticated
-              ? 'Inicia sesión como Médico para acceder a tus citas, cerrar consultas y descargar el PDF.'
-              : `Tu sesión actual tiene rol "${getRoleLabel(role)}" (${role}). Este módulo requiere el rol "doctor".`}
+        <div className="clinical-panel p-4 border-l-4 border-l-amber-500 bg-amber-50/70 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950">
+          <div className="flex items-center gap-2.5">
+            <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              <strong>Credencial médica requerida:</strong>{' '}
+              {!isAuthenticated
+                ? 'Inicie sesión con perfil de Médico Tratante para acceder a la agenda clínica, cerrar atenciones y emitir el Formulario 002.'
+                : `Su sesión activa corresponde a "${getRoleLabel(role)}" (${role}). Esta estación requiere rol "doctor".`}
+            </span>
           </div>
-          <Link to="/login" className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-semibold">
-            Cambiar a Médico
+          <Link
+            to="/login"
+            className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold transition"
+          >
+            Autenticar como Médico
           </Link>
         </div>
       )}
@@ -456,163 +492,214 @@ export default function DoctorPage() {
 
       {/* TAB 1: AGENDA DEL DÍA */}
       {activeTab === 'agenda' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Stethoscope className="w-5 h-5 text-teal-600" />
-              <h2 className="font-bold text-slate-900">Agenda Médica de Hoy (GET /api/doctor/appointments)</h2>
+        <div className="space-y-4">
+          {/* Resumen rápido de turno */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="clinical-panel p-4 border-l-4 border-l-slate-700">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Turno Hoy</p>
+              <p className="text-2xl font-extrabold text-slate-900 mt-1">{agendaStats.total}</p>
             </div>
-            <button
-              type="button"
-              onClick={fetchAgenda}
-              disabled={loadingAgenda}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingAgenda ? 'animate-spin' : ''}`} />
-              Actualizar
-            </button>
+            <div className="clinical-panel p-4 border-l-4 border-l-sky-600">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700">Pacientes en Espera</p>
+              <p className="text-2xl font-extrabold text-slate-900 mt-1">{agendaStats.pending}</p>
+            </div>
+            <div className="clinical-panel p-4 border-l-4 border-l-emerald-600">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Consultas Cerradas</p>
+              <p className="text-2xl font-extrabold text-slate-900 mt-1">{agendaStats.completed}</p>
+            </div>
           </div>
 
-          {agendaError && <AlertBanner error={agendaError} />}
-
-          {appointments.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 p-10 text-center text-xs text-slate-500">
-              {loadingAgenda
-                ? 'Consultando tus citas asignadas para hoy...'
-                : 'No tienes citas agendadas para hoy. Puedes crear una desde Recepción asignándola a tu médico.'}
+          <div className="clinical-panel p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-teal-700" />
+                <h2 className="font-bold text-sm sm:text-base text-slate-900">
+                  Pacientes Asignados a Consultorio
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={fetchAgenda}
+                disabled={loadingAgenda}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer transition"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingAgenda ? 'animate-spin' : ''}`} />
+                Actualizar agenda
+              </button>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {appointments.map((appt) => {
-                const vitals = appt.vital_signs || appt.vitalSigns;
-                const patientName = appt.user?.nombres
-                  ? `${appt.user.nombres} (C.I. ${appt.user.cedula})`
-                  : getPatientDisplay(appt.user_id);
 
-                return (
-                  <div
-                    key={appt.id}
-                    className="rounded-2xl border border-slate-200 p-5 bg-slate-50/60 flex flex-col justify-between gap-4"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-bold text-sm text-slate-900">Cita #{appt.id}</span>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
-                            appt.status === 'completed'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-sky-100 text-sky-800'
-                          }`}
-                        >
-                          {appt.status}
-                        </span>
-                      </div>
-                      <p className="font-bold text-slate-900 text-sm">{patientName}</p>
-                      <p className="text-xs font-mono text-slate-500" title={appt.appointment_date}>
-                        {formatClinicalDate(appt.appointment_date)}
-                      </p>
+            {agendaError && <AlertBanner error={agendaError} />}
 
-                      {vitals ? (
-                        <div className="rounded-xl bg-white border border-slate-200 p-3 text-xs space-y-1">
-                          <p className="font-semibold text-teal-800">Signos Vitales de Triaje</p>
-                          <div className="grid grid-cols-3 gap-1 font-mono text-[11px] text-slate-600">
-                            <span>PA: {vitals.blood_pressure}</span>
-                            <span>FC: {vitals.heart_rate} lpm</span>
-                            <span>Temp: {vitals.temperature} °C</span>
-                            <span>FR: {vitals.respiratory_rate} rpm</span>
-                            <span>Peso: {vitals.weight_kg} kg</span>
-                            <span>Talla: {vitals.height_cm} cm</span>
-                          </div>
-                          <p className="text-slate-700 pt-1 border-t border-slate-100">
-                            <strong>Motivo:</strong> {vitals.reason_for_consultation}
+            {loadingAgenda && appointments.length === 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[1, 2].map((n) => (
+                  <div key={n} className="rounded-xl border border-slate-200 p-5 space-y-3">
+                    <div className="flex justify-between">
+                      <div className="h-4 w-24 rounded skeleton-pulse" />
+                      <div className="h-4 w-20 rounded-full skeleton-pulse" />
+                    </div>
+                    <div className="h-5 w-3/4 rounded skeleton-pulse" />
+                    <div className="h-20 w-full rounded-lg skeleton-pulse" />
+                  </div>
+                ))}
+              </div>
+            ) : appointments.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-10 text-center text-xs text-slate-500">
+                No registra citas asignadas para la jornada de hoy. Las admisiones creadas en Recepción aparecerán automáticamente aquí.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {appointments.map((appt) => {
+                  const vitals = appt.vital_signs || appt.vitalSigns;
+                  const patientName = appt.user?.nombres
+                    ? `${appt.user.nombres} · C.I. ${appt.user.cedula}`
+                    : getPatientDisplay(appt.user_id);
+                  const badge = getStatusBadge(appt.status);
+
+                  return (
+                    <div
+                      key={appt.id}
+                      className="rounded-xl border border-slate-200/90 p-5 bg-white hover:border-teal-300/80 transition flex flex-col justify-between gap-4 shadow-2xs"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-bold text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                            Turno #{appt.id}
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full border text-[11px] font-bold uppercase tracking-wide ${badge.cls}`}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+
+                        <div>
+                          <p className="font-extrabold text-slate-900 text-sm sm:text-base">{patientName}</p>
+                          <p className="text-xs font-mono text-slate-500 mt-0.5" title={appt.appointment_date}>
+                            Horario programado: {formatClinicalDate(appt.appointment_date)}
                           </p>
                         </div>
-                      ) : (
-                        <p className="text-xs text-slate-400 italic">Sin signos vitales previos asociados.</p>
-                      )}
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
-                      {appt.status === 'scheduled' && (
+                        {vitals ? (
+                          <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-xs space-y-1.5">
+                            <div className="flex items-center gap-1.5 font-bold text-teal-800">
+                              <Activity className="w-3.5 h-3.5 text-teal-600" />
+                              <span>Constantes Vitales de Triaje</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-1.5 font-mono text-[11px] text-slate-700">
+                              <span className="bg-white px-2 py-1 rounded border border-slate-200/70">
+                                PA: <strong>{vitals.blood_pressure}</strong>
+                              </span>
+                              <span className="bg-white px-2 py-1 rounded border border-slate-200/70">
+                                FC: <strong>{vitals.heart_rate}</strong> lpm
+                              </span>
+                              <span className="bg-white px-2 py-1 rounded border border-slate-200/70">
+                                T°: <strong>{vitals.temperature}</strong> °C
+                              </span>
+                              <span className="bg-white px-2 py-1 rounded border border-slate-200/70">
+                                FR: <strong>{vitals.respiratory_rate}</strong> rpm
+                              </span>
+                              <span className="bg-white px-2 py-1 rounded border border-slate-200/70">
+                                Peso: <strong>{vitals.weight_kg}</strong> kg
+                              </span>
+                              <span className="bg-white px-2 py-1 rounded border border-slate-200/70">
+                                Talla: <strong>{vitals.height_cm}</strong> cm
+                              </span>
+                            </div>
+                            <p className="text-slate-700 pt-1.5 border-t border-slate-200/70 leading-snug">
+                              <span className="font-bold text-slate-800">Motivo de ingreso:</span>{' '}
+                              {vitals.reason_for_consultation}
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-400 italic bg-slate-50 rounded-lg px-3 py-2 border border-slate-100">
+                            Sin registro previo de signos vitales vinculado a esta cita.
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+                        {appt.status === 'scheduled' && (
+                          <button
+                            type="button"
+                            onClick={() => startAttendAppointment(appt)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer transition"
+                          >
+                            <ClipboardCheck className="w-3.5 h-3.5" />
+                            Iniciar Atención Clínica
+                          </button>
+                        )}
+
+                        {appt.status === 'completed' && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={pdfLoadingId === appt.id}
+                              onClick={() => handleOpenPdf(appt.id, false)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-bold cursor-pointer transition"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              {pdfLoadingId === appt.id ? 'Abriendo...' : 'Formulario 002'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={pdfLoadingId === appt.id}
+                              onClick={() => handleOpenPdf(appt.id, true)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              PDF
+                            </button>
+                          </>
+                        )}
+
                         <button
                           type="button"
-                          onClick={() => startAttendAppointment(appt)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
+                          onClick={() => openPatientHistory(appt.user_id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 ml-auto cursor-pointer transition"
                         >
-                          <ClipboardCheck className="w-3.5 h-3.5" />
-                          Atender y Cerrar Cita
+                          <History className="w-3.5 h-3.5" />
+                          Ver HCU
                         </button>
-                      )}
-
-                      {appt.status === 'completed' && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={pdfLoadingId === appt.id}
-                            onClick={() => handleOpenPdf(appt.id, false)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            {pdfLoadingId === appt.id ? 'Generando...' : 'Ver PDF 002'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={pdfLoadingId === appt.id}
-                            onClick={() => handleOpenPdf(appt.id, true)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            Descargar
-                          </button>
-                        </>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => openPatientHistory(appt.user_id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-200/70 ml-auto cursor-pointer"
-                      >
-                        <History className="w-3.5 h-3.5" />
-                        Historial
-                      </button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
       {/* TAB 2: FORMULARIO DE ATENCIÓN CLÍNICA (POST /api/doctor/appointments/{id}/complete) */}
       {activeTab === 'attend' && (
-        <form onSubmit={handleCompleteSubmit} className="space-y-6">
+        <form onSubmit={handleCompleteSubmit} className="space-y-5">
           {completeError && <AlertBanner error={completeError} />}
 
           {completedResponse?.data && (
-            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-5 space-y-3">
+            <div className="clinical-panel border-l-4 border-l-emerald-600 bg-emerald-50/70 p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-emerald-900 font-bold">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                  <span>{completedResponse.message}</span>
+                <div className="flex items-center gap-2 text-emerald-950 font-extrabold text-sm">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  <span>{completedResponse.message || 'Atención médica registrada y Formulario 002 generado.'}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleOpenPdf(completedResponse.data.id, false)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer transition"
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  Abrir PDF Formulario 002 (SFTP PC5)
+                  Visualizar Formulario 002 (PDF)
                 </button>
               </div>
               {completedResponse.data.evento && (
-                <div className="rounded-xl bg-white/90 border border-emerald-200 p-3 text-xs font-mono text-slate-800">
-                  <p className="font-sans font-semibold text-emerald-800 mb-1">
-                    Evento de Dominio Emitido: {completedResponse.data.evento.nombre}
+                <div className="rounded-xl bg-white border border-emerald-200 p-3 text-xs font-mono text-slate-800">
+                  <p className="font-sans font-bold text-emerald-900 mb-0.5">
+                    Constancia de Cierre Clínico · Evento {completedResponse.data.evento.nombre}
                   </p>
-                  <div>
-                    Transición: {completedResponse.data.evento.estado_anterior} →{' '}
-                    <strong>{completedResponse.data.evento.estado_nuevo}</strong> · correlation_id:{' '}
+                  <div className="text-[11px] text-slate-600">
+                    Estado: {completedResponse.data.evento.estado_anterior} →{' '}
+                    <strong className="text-emerald-800">{completedResponse.data.evento.estado_nuevo}</strong> · Trazabilidad:{' '}
                     {completedResponse.data.evento.correlation_id}
                   </div>
                 </div>
@@ -620,65 +707,90 @@ export default function DoctorPage() {
             </div>
           )}
 
-          {/* Selección de cita a cerrar */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-            <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Seleccionar cita programada (scheduled) de hoy
-              </label>
-              <select
-                value={
-                  appointments.some((a) => String(a.id) === String(selectedApptId) && a.status === 'scheduled')
-                    ? selectedApptId
-                    : ''
-                }
-                onChange={(e) => {
-                  if (e.target.value) setSelectedApptId(e.target.value);
-                }}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white"
-              >
-                <option value="">-- Seleccionar de mi agenda o escribir ID a la derecha --</option>
-                {appointments
-                  .filter((a) => a.status === 'scheduled')
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      Cita #{a.id} · {a.user?.nombres || getPatientDisplay(a.user_id)} ({a.appointment_date})
-                    </option>
-                  ))}
-              </select>
+          {/* Bloque A: Identificación del Turno y Paciente */}
+          <div className="clinical-panel p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                  Sección A · Admisión vinculada
+                </span>
+                <h2 className="font-bold text-sm sm:text-base text-slate-900">
+                  Selección de Paciente en Consulta
+                </h2>
+              </div>
+              {selectedAppointmentObj && (
+                <span className="text-xs font-mono bg-teal-50 text-teal-800 border border-teal-200 px-2.5 py-1 rounded-md font-semibold">
+                  Turno #{selectedAppointmentObj.id}
+                </span>
+              )}
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">ID de Cita *</label>
-              <input
-                type="number"
-                min={1}
-                required
-                value={selectedApptId}
-                onChange={(e) => setSelectedApptId(e.target.value)}
-                placeholder="Ej. 1"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono"
-              />
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+              <div className="md:col-span-3">
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Citas pendientes en agenda de hoy
+                </label>
+                <select
+                  value={
+                    appointments.some((a) => String(a.id) === String(selectedApptId) && a.status === 'scheduled')
+                      ? selectedApptId
+                      : ''
+                  }
+                  onChange={(e) => {
+                    if (e.target.value) setSelectedApptId(e.target.value);
+                  }}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
+                >
+                  <option value="">-- Seleccionar paciente en espera o indicar N.º de cita --</option>
+                  {appointments
+                    .filter((a) => a.status === 'scheduled')
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        Turno #{a.id} · {a.user?.nombres || getPatientDisplay(a.user_id)} ({formatClinicalDate(a.appointment_date)})
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">N.º de Cita *</label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={selectedApptId}
+                  onChange={(e) => setSelectedApptId(e.target.value)}
+                  placeholder="Ej. 1"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
             </div>
           </div>
 
-          {/* Anamnesis y Examen Físico */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-extrabold text-slate-900">1. Anamnesis y Examen Físico</h2>
+          {/* Bloque C y E: Anamnesis y Examen Físico */}
+          <div className="clinical-panel p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                  Secciones C y E · HCU-form.002
+                </span>
+                <h2 className="font-bold text-sm sm:text-base text-slate-900">
+                  Enfermedad Actual (Anamnesis) y Examen Físico
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={fillClinicalTemplate}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 text-xs font-bold transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 text-xs font-bold transition cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                Autocompletar plantilla clínica MSP
+                Cargar modelo clínico MSP
               </button>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-semibold text-slate-700">
-                  Anamnesis (tercera persona, mín. 10 caracteres) *
+                <label className="text-xs font-bold text-slate-700">
+                  Evolución y Anamnesis Médica (redacción objetiva en tercera persona) *
                 </label>
                 <span className="text-[11px] font-mono text-slate-400">{anamnesis.length}/5000</span>
               </div>
@@ -689,49 +801,55 @@ export default function DoctorPage() {
                 required
                 value={anamnesis}
                 onChange={(e) => setAnamnesis(e.target.value)}
-                placeholder='Ej: Paciente refiere cefalea pulsátil hemicraneal de 72 horas de evolución acompañada de fotofobia leve.'
+                placeholder="Ej: Paciente refiere cefalea pulsátil hemicraneal de 48 horas de evolución acompañada de fotofobia leve..."
                 className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 ${
                   firstPersonWarning
                     ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500'
-                    : 'border-slate-300 focus:ring-teal-500'
+                    : 'border-slate-300 focus:ring-teal-600'
                 }`}
               />
               {firstPersonWarning ? (
-                <p className="text-xs text-rose-700 font-medium mt-1">{firstPersonWarning}</p>
+                <p className="text-xs text-rose-700 font-semibold mt-1">{firstPersonWarning}</p>
               ) : (
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Validación activa <code className="font-mono">NoFirstPerson</code>: redactar en tercera persona.
+                  Norma técnica HCU-MSP: emplear redacción clínica impersonal ("Paciente refiere...", "Presenta...").
                 </p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Examen Físico (opcional)</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Examen Físico Regional / Sistémico
+              </label>
               <textarea
                 rows={3}
                 maxLength={2000}
                 value={physicalExam}
                 onChange={(e) => setPhysicalExam(e.target.value)}
-                placeholder="Ej: Paciente consciente, orientado, mucosas húmedas, ruidos cardíacos rítmicos sin soplos."
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                placeholder="Ej: Paciente consciente, orientado en las tres esferas, mucosas orales húmedas, cardiopulmonar sin alteraciones."
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
           </div>
 
-          {/* Diagnósticos CIE-10 */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Bloque H: Diagnósticos CIE-10 */}
+          <div className="clinical-panel p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
-                <h2 className="font-bold text-slate-900">2. Diagnósticos CIE-10 (1 a 10) *</h2>
-                <p className="text-xs text-slate-500">Filtra el catálogo semilla CIE-10 o ingresa el código exacto.</p>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                  Sección H · Codificación OMS
+                </span>
+                <h2 className="font-bold text-sm sm:text-base text-slate-900">
+                  Diagnósticos Clínicos CIE-10 (1 a 10 registros) *
+                </h2>
               </div>
               <button
                 type="button"
                 onClick={addDiagnosis}
                 disabled={diagnoses.length >= 10}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 text-xs font-bold cursor-pointer transition"
               >
-                <Plus className="w-3.5 h-3.5" /> Agregar diagnóstico
+                <Plus className="w-3.5 h-3.5" /> Añadir diagnóstico
               </button>
             </div>
 
@@ -741,19 +859,19 @@ export default function DoctorPage() {
                 type="text"
                 value={cieSearch}
                 onChange={(e) => setCieSearch(e.target.value)}
-                placeholder="Filtrar opciones del selector CIE-10 por código o descripción (ej. migraña, J00, I10)..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-xs"
+                placeholder="Buscar en catálogo CIE-10 por código o patología (ej. migraña, J00, hipertensión, I10)..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {diagnoses.map((diag, idx) => (
                 <div
                   key={idx}
                   className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 grid grid-cols-1 md:grid-cols-12 gap-3 items-center"
                 >
                   <div className="md:col-span-5">
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Catálogo CIE-10</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Descriptor CIE-10</label>
                     <select
                       value={filteredCie10.some((c) => c.code === diag.cie10_code) ? diag.cie10_code : ''}
                       onChange={(e) => {
@@ -761,7 +879,7 @@ export default function DoctorPage() {
                       }}
                       className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white"
                     >
-                      <option value="">-- Código manual ({diag.cie10_code || 'N/D'}) --</option>
+                      <option value="">-- Código directo ({diag.cie10_code || 'N/D'}) --</option>
                       {filteredCie10.map((c) => (
                         <option key={c.code} value={c.code}>
                           {c.code} — {c.description}
@@ -771,18 +889,18 @@ export default function DoctorPage() {
                   </div>
 
                   <div className="md:col-span-2">
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Código *</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Código *</label>
                     <input
                       type="text"
                       required
                       value={diag.cie10_code}
                       onChange={(e) => updateDiagnosis(idx, { cie10_code: e.target.value.toUpperCase() })}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono uppercase bg-white"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold uppercase bg-white"
                     />
                   </div>
 
                   <div className="md:col-span-3">
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Tipo *</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Condición *</label>
                     <select
                       value={diag.diagnosis_type}
                       onChange={(e) => updateDiagnosis(idx, { diagnosis_type: e.target.value })}
@@ -797,13 +915,13 @@ export default function DoctorPage() {
                   </div>
 
                   <div className="md:col-span-2 flex items-center justify-between gap-2 pt-4">
-                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
                       <input
                         type="radio"
                         name="primary_diagnosis"
                         checked={diag.is_primary}
                         onChange={() => updateDiagnosis(idx, { is_primary: true })}
-                        className="accent-teal-600"
+                        className="accent-teal-700"
                       />
                       Principal
                     </label>
@@ -823,44 +941,51 @@ export default function DoctorPage() {
             </div>
           </div>
 
-          {/* Antecedentes Patológicos */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-            <h2 className="font-bold text-slate-900">3. Antecedentes Patológicos Personales</h2>
+          {/* Bloque D: Antecedentes Patológicos Personales */}
+          <div className="clinical-panel p-5 sm:p-6 space-y-5">
+            <div className="border-b border-slate-100 pb-3">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                Sección D · Riesgo Crónico Metabólico
+              </span>
+              <h2 className="font-bold text-sm sm:text-base text-slate-900">
+                Antecedentes Patológicos Personales
+              </h2>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* HTA */}
-              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/40 space-y-3">
                 <label className="flex items-center justify-between cursor-pointer">
-                  <span className="text-sm font-semibold text-slate-800">Hipertensión Arterial (HTA)</span>
+                  <span className="text-sm font-bold text-slate-800">Hipertensión Arterial (HTA)</span>
                   <input
                     type="checkbox"
                     checked={antHta}
                     onChange={(e) => setAntHta(e.target.checked)}
-                    className="w-4 h-4 accent-teal-600"
+                    className="w-4 h-4 accent-teal-700"
                   />
                 </label>
                 {antHta && (
-                  <div className="space-y-2 pt-2 border-t border-slate-100 text-xs">
+                  <div className="space-y-2 pt-2 border-t border-slate-200/70 text-xs">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-slate-600 mb-1">Años de evolución</label>
+                        <label className="block text-slate-600 font-semibold mb-1">Años de evolución</label>
                         <input
                           type="number"
                           min={1}
                           max={100}
                           value={antHtaYears}
                           onChange={(e) => setAntHtaYears(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
                         />
                       </div>
-                      <label className="flex items-center gap-2 pt-5 cursor-pointer">
+                      <label className="flex items-center gap-2 pt-5 cursor-pointer font-medium text-slate-700">
                         <input
                           type="checkbox"
                           checked={antHtaTreatment}
                           onChange={(e) => setAntHtaTreatment(e.target.checked)}
-                          className="accent-teal-600"
+                          className="accent-teal-700"
                         />
-                        <span>En tratamiento</span>
+                        <span>En tratamiento activo</span>
                       </label>
                     </div>
                     <input
@@ -868,46 +993,46 @@ export default function DoctorPage() {
                       maxLength={200}
                       value={antHtaMedication}
                       onChange={(e) => setAntHtaMedication(e.target.value)}
-                      placeholder="Medicación habitual HTA (ej. Losartán 50 mg)"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
+                      placeholder="Esquema antihipertensivo habitual (ej. Losartán 50 mg QD)"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
                     />
                   </div>
                 )}
               </div>
 
               {/* Diabetes Mellitus */}
-              <div className="p-4 rounded-xl border border-slate-200 space-y-3">
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/40 space-y-3">
                 <label className="flex items-center justify-between cursor-pointer">
-                  <span className="text-sm font-semibold text-slate-800">Diabetes Mellitus (DM)</span>
+                  <span className="text-sm font-bold text-slate-800">Diabetes Mellitus (DM)</span>
                   <input
                     type="checkbox"
                     checked={antDm}
                     onChange={(e) => setAntDm(e.target.checked)}
-                    className="w-4 h-4 accent-teal-600"
+                    className="w-4 h-4 accent-teal-700"
                   />
                 </label>
                 {antDm && (
-                  <div className="space-y-2 pt-2 border-t border-slate-100 text-xs">
+                  <div className="space-y-2 pt-2 border-t border-slate-200/70 text-xs">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-slate-600 mb-1">Años de evolución</label>
+                        <label className="block text-slate-600 font-semibold mb-1">Años de evolución</label>
                         <input
                           type="number"
                           min={1}
                           max={100}
                           value={antDmYears}
                           onChange={(e) => setAntDmYears(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
                         />
                       </div>
-                      <label className="flex items-center gap-2 pt-5 cursor-pointer">
+                      <label className="flex items-center gap-2 pt-5 cursor-pointer font-medium text-slate-700">
                         <input
                           type="checkbox"
                           checked={antDmTreatment}
                           onChange={(e) => setAntDmTreatment(e.target.checked)}
-                          className="accent-teal-600"
+                          className="accent-teal-700"
                         />
-                        <span>En tratamiento</span>
+                        <span>En tratamiento activo</span>
                       </label>
                     </div>
                     <input
@@ -915,8 +1040,8 @@ export default function DoctorPage() {
                       maxLength={200}
                       value={antDmMedication}
                       onChange={(e) => setAntDmMedication(e.target.value)}
-                      placeholder="Medicación habitual DM (ej. Metformina 850 mg)"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
+                      placeholder="Medicación hipoglucemiante habitual (ej. Metformina 850 mg)"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
                     />
                   </div>
                 )}
@@ -924,7 +1049,7 @@ export default function DoctorPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-2">Otras condiciones crónicas</label>
+              <label className="block text-xs font-bold text-slate-700 mb-2">Comorbilidades crónicas adicionales</label>
               <div className="flex flex-wrap gap-2">
                 {CHRONIC_CONDITIONS.map((cond) => {
                   const checked = antChronic.includes(cond.value);
@@ -933,9 +1058,9 @@ export default function DoctorPage() {
                       key={cond.value}
                       type="button"
                       onClick={() => toggleChronic(cond.value)}
-                      className={`px-3 py-1.5 rounded-full border text-xs font-medium transition cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
                         checked
-                          ? 'bg-teal-600 border-teal-600 text-white'
+                          ? 'bg-teal-700 border-teal-700 text-white'
                           : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
@@ -948,8 +1073,8 @@ export default function DoctorPage() {
 
             {antChronic.includes('otra') && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Especificar otra patología crónica
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Detalle de otra patología crónica
                 </label>
                 <input
                   type="text"
@@ -962,54 +1087,63 @@ export default function DoctorPage() {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Observaciones de antecedentes</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Alergias medicamentosas y antecedentes quirúrgicos
+              </label>
               <textarea
                 rows={2}
                 maxLength={2000}
                 value={antObservations}
                 onChange={(e) => setAntObservations(e.target.value)}
-                placeholder="Alergias medicamentosas, cirugías previas u observaciones relevantes..."
+                placeholder="Ej: No refiere alergias medicamentosas conocidas (RAM negativas)..."
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
           </div>
 
-          {/* Prescripciones / Receta médica */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Pill className="w-5 h-5 text-teal-600" />
+          {/* Bloque I: Prescripciones / Receta médica */}
+          <div className="clinical-panel p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-teal-50 border border-teal-200/80 text-teal-700 flex items-center justify-center">
+                  <Pill className="w-4 h-4" />
+                </div>
                 <div>
-                  <h2 className="font-bold text-slate-900">4. Prescripción Farmacológica (Opcional, máx. 20)</h2>
-                  <p className="text-xs text-slate-500">
-                    Haz clic en un medicamento del vademécum para añadirlo o agrega una fila manual.
-                  </p>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                    Sección I · Cuadro Nacional de Medicamentos Básicos (CNMB)
+                  </span>
+                  <h2 className="font-bold text-sm sm:text-base text-slate-900">
+                    Plan Terapéutico y Receta Médica (Opcional, máx. 20 ítems)
+                  </h2>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={addBlankPrescription}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-bold cursor-pointer transition"
               >
-                <Plus className="w-3.5 h-3.5" /> Fila manual
+                <Plus className="w-3.5 h-3.5" /> Prescripción libre
               </button>
             </div>
 
             <div className="space-y-2">
-              <input
-                type="text"
-                value={medSearch}
-                onChange={(e) => setMedSearch(e.target.value)}
-                placeholder="Buscar medicamento rápido (ej. Paracetamol, Amoxicilina, Losartán, Omeprazol)..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-              />
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={medSearch}
+                  onChange={(e) => setMedSearch(e.target.value)}
+                  placeholder="Buscar fármaco por DCI / nombre genérico (ej. Paracetamol, Amoxicilina, Losartán, Omeprazol)..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {filteredMedications.map((m, idx) => (
                   <button
                     key={`${m.generic_name}-${m.concentration}-${idx}`}
                     type="button"
                     onClick={() => addPrescriptionFromCatalog(m)}
-                    className="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-[11px] font-medium text-teal-900 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-teal-50/80 hover:bg-teal-100 border border-teal-200 text-[11px] font-semibold text-teal-900 cursor-pointer transition"
                   >
                     + {m.generic_name} {m.concentration} ({m.form})
                   </button>
@@ -1026,7 +1160,7 @@ export default function DoctorPage() {
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                       <div className="sm:col-span-2">
-                        <label className="block font-semibold text-slate-600 mb-1">Nombre genérico *</label>
+                        <label className="block font-bold text-slate-600 mb-1">Denominación Común Internacional (DCI) *</label>
                         <input
                           type="text"
                           required
@@ -1036,7 +1170,7 @@ export default function DoctorPage() {
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Concentración *</label>
+                        <label className="block font-bold text-slate-600 mb-1">Concentración *</label>
                         <input
                           type="text"
                           required
@@ -1046,7 +1180,7 @@ export default function DoctorPage() {
                         />
                       </div>
                       <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Forma / Cantidad *</label>
+                        <label className="block font-bold text-slate-600 mb-1">Forma / Cantidad *</label>
                         <div className="flex gap-1.5">
                           <input
                             type="text"
@@ -1075,13 +1209,14 @@ export default function DoctorPage() {
                         required
                         value={p.indications}
                         onChange={(e) => updatePrescription(idx, { indications: e.target.value })}
-                        placeholder="Indicaciones posológicas detalladas..."
+                        placeholder="Posología e indicaciones para el paciente (vía, frecuencia, duración)..."
                         className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white"
                       />
                       <button
                         type="button"
                         onClick={() => removePrescription(idx)}
                         className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                        title="Quitar medicamento"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1095,20 +1230,24 @@ export default function DoctorPage() {
           <button
             type="submit"
             disabled={completing || Boolean(firstPersonWarning)}
-            className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-sm font-bold shadow-sm transition cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-bold shadow-sm transition cursor-pointer"
           >
             <ClipboardCheck className="w-5 h-5" />
-            <span>{completing ? 'Cerrando atención clínica...' : 'Completar Atención Médica y Emitir CitaCompletada'}</span>
+            <span>
+              {completing
+                ? 'Firmando atención clínica y generando Formulario 002...'
+                : 'Firmar y Cerrar Consulta Externa (Generar Formulario 002)'}
+            </span>
           </button>
         </form>
       )}
 
       {/* TAB 3: HISTORIAL CLÍNICO (GET /api/patients/{user_id}/history) */}
       {activeTab === 'history' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="flex-1 min-w-[220px]">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Paciente</label>
+        <div className="clinical-panel p-5 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-end gap-3 pb-4 border-b border-slate-100">
+            <div className="flex-1 min-w-[240px]">
+              <label className="block text-xs font-bold text-slate-700 mb-1">Paciente registrado en padrón</label>
               <select
                 value={SEEDED_PATIENTS.some((p) => String(p.id) === String(historyPatientId)) ? historyPatientId : 'custom'}
                 onChange={(e) => {
@@ -1117,44 +1256,52 @@ export default function DoctorPage() {
                     fetchPatientHistory(e.target.value);
                   }
                 }}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
               >
                 {SEEDED_PATIENTS.map((p) => (
                   <option key={p.id} value={p.id}>
-                    #{p.id} · {p.nombres} (C.I. {p.cedula})
+                    HCU #{p.id} · {p.nombres} (C.I. {p.cedula})
                   </option>
                 ))}
-                <option value="custom">Otro ID de paciente</option>
+                <option value="custom">Búsqueda manual por ID interno</option>
               </select>
             </div>
             <div className="w-36">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">user_id</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">N.º HCU / ID</label>
               <input
                 type="number"
                 min={1}
                 value={historyPatientId}
                 onChange={(e) => setHistoryPatientId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
             <button
               type="button"
               onClick={() => fetchPatientHistory(historyPatientId)}
               disabled={loadingHistory}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-bold cursor-pointer transition"
             >
               <History className="w-4 h-4" />
-              {loadingHistory ? 'Consultando...' : 'Ver Historial'}
+              {loadingHistory ? 'Consultando...' : 'Consultar Expediente'}
             </button>
           </div>
 
           {historyError && <AlertBanner error={historyError} />}
 
-          {historyList.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
-              {loadingHistory
-                ? 'Cargando expediente clínico...'
-                : 'Selecciona un paciente y pulsa "Ver Historial" para listar sus atenciones registradas.'}
+          {loadingHistory ? (
+            <div className="space-y-3">
+              {[1, 2].map((n) => (
+                <div key={n} className="rounded-xl border border-slate-200 p-5 space-y-2.5">
+                  <div className="h-4 w-48 rounded skeleton-pulse" />
+                  <div className="h-4 w-full rounded skeleton-pulse" />
+                  <div className="h-4 w-2/3 rounded skeleton-pulse" />
+                </div>
+              ))}
+            </div>
+          ) : historyList.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-10 text-center text-xs text-slate-500">
+              Seleccione un paciente del padrón y pulse <strong>Consultar Expediente</strong> para visualizar sus atenciones ambulatorias previas.
             </div>
           ) : (
             <div className="space-y-4">
@@ -1162,20 +1309,20 @@ export default function DoctorPage() {
                 const vitals = entry.vital_signs || entry.vitalSigns;
                 const diags = Array.isArray(entry.diagnoses) ? entry.diagnoses : [];
                 const rx = Array.isArray(entry.prescriptions) ? entry.prescriptions : [];
+                const badge = getStatusBadge(entry.status);
 
                 return (
-                  <div key={entry.id} className="p-5 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-3 text-xs">
+                  <div
+                    key={entry.id}
+                    className="p-5 rounded-xl border border-slate-200 bg-slate-50/40 space-y-3 text-xs"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-sm text-slate-900">Cita #{entry.id}</span>
+                        <span className="font-mono font-bold text-sm text-slate-900">Atención #{entry.id}</span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                            entry.status === 'completed'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-sky-100 text-sky-800'
-                          }`}
+                          className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${badge.cls}`}
                         >
-                          {entry.status}
+                          {badge.label}
                         </span>
                         <span className="font-mono text-slate-500" title={entry.appointment_date}>
                           {formatClinicalDate(entry.appointment_date)}
@@ -1186,7 +1333,7 @@ export default function DoctorPage() {
                         <button
                           type="button"
                           onClick={() => handleOpenPdf(entry.id, false)}
-                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold cursor-pointer transition"
                         >
                           <FileText className="w-3.5 h-3.5" /> Formulario 002 (PDF)
                         </button>
@@ -1194,18 +1341,18 @@ export default function DoctorPage() {
                     </div>
 
                     {entry.anamnesis && (
-                      <div>
-                        <span className="font-bold text-slate-800">Anamnesis:</span>{' '}
+                      <div className="bg-white rounded-lg border border-slate-200/80 p-3 leading-relaxed">
+                        <span className="font-bold text-slate-800">Evolución clínica:</span>{' '}
                         <span className="text-slate-700">{entry.anamnesis}</span>
                       </div>
                     )}
 
                     {vitals && (
                       <div className="font-mono text-[11px] text-slate-600 flex flex-wrap gap-3">
-                        <span>PA: {vitals.blood_pressure}</span>
-                        <span>FC: {vitals.heart_rate} lpm</span>
-                        <span>Temp: {vitals.temperature} °C</span>
-                        <span>Peso: {vitals.weight_kg} kg</span>
+                        <span>PA: <strong>{vitals.blood_pressure}</strong></span>
+                        <span>FC: <strong>{vitals.heart_rate}</strong> lpm</span>
+                        <span>T°: <strong>{vitals.temperature}</strong> °C</span>
+                        <span>Peso: <strong>{vitals.weight_kg}</strong> kg</span>
                       </div>
                     )}
 
@@ -1214,7 +1361,7 @@ export default function DoctorPage() {
                         {diags.map((d, i) => (
                           <span
                             key={i}
-                            className="px-2 py-0.5 rounded bg-teal-100 text-teal-900 font-medium"
+                            className="px-2.5 py-0.5 rounded-md bg-teal-50 border border-teal-200 text-teal-900 font-semibold"
                           >
                             {d.cie10_code} · {d.cie10_description || d.diagnosis_type}
                           </span>
@@ -1224,7 +1371,7 @@ export default function DoctorPage() {
 
                     {rx.length > 0 && (
                       <div className="pt-2 border-t border-slate-200/80 space-y-1">
-                        <p className="font-semibold text-slate-700">Prescripciones:</p>
+                        <p className="font-bold text-slate-700">Farmacoterapia prescrita:</p>
                         {rx.map((r, i) => (
                           <p key={i} className="text-slate-600">
                             • <strong>{r.generic_name}</strong> {r.concentration} ({r.form}) × {r.quantity} — {r.indications}
@@ -1242,20 +1389,22 @@ export default function DoctorPage() {
 
       {/* Modal de Vista Previa del PDF Formulario 002 */}
       {pdfModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-4xl w-full h-[85vh] flex flex-col overflow-hidden">
-            <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-4xl w-full h-[86vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div>
-                <h3 className="font-bold text-sm text-slate-900">
-                  Formulario 002 · Cita #{pdfModal.appointmentId} (Streaming desde SFTP PC5)
+                <h3 className="font-extrabold text-sm text-slate-900">
+                  SNS-MSP / HCU-form.002 · Consulta Externa #{pdfModal.appointmentId}
                 </h3>
-                <p className="text-[11px] font-mono text-slate-500">X-Request-ID: {pdfModal.requestId}</p>
+                <p className="text-[11px] font-mono text-slate-500">
+                  Documento clínico firmado · X-Request-ID: {pdfModal.requestId}
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <a
                   href={pdfModal.objectUrl}
                   download={`formulario002_cita_${pdfModal.appointmentId}.pdf`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition"
                 >
                   <Download className="w-3.5 h-3.5" /> Descargar PDF
                 </a>
@@ -1265,7 +1414,7 @@ export default function DoctorPage() {
                     URL.revokeObjectURL(pdfModal.objectUrl);
                     setPdfModal(null);
                   }}
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 cursor-pointer"
+                  className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>

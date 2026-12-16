@@ -205,7 +205,10 @@ export class ApiError extends Error {
 /**
  * Petición HTTP estándar con trazabilidad X-Request-ID y lectura de X-Upstream-Addr.
  */
-export async function apiRequest(path, { method = 'GET', body, token, headers = {}, expectText = false } = {}) {
+export async function apiRequest(
+  path,
+  { method = 'GET', body, token, headers = {}, expectText = false, timeoutMs = 15000 } = {}
+) {
   const clientReqId = headers['X-Request-ID'] || headers['x-request-id'] || generateRequestId();
   const { fetchUrl, extraHeaders, targetBase, viaProxy } = buildTransportTarget(path);
   const authToken = token !== undefined ? token : getStoredToken();
@@ -229,6 +232,8 @@ export async function apiRequest(path, { method = 'GET', body, token, headers = 
   }
 
   const started = performance.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetch(fetchUrl, {
@@ -236,7 +241,9 @@ export async function apiRequest(path, { method = 'GET', body, token, headers = 
       headers: reqHeaders,
       body: serializedBody,
       credentials: 'same-origin',
+      signal: controller.signal,
     });
+    clearTimeout(timer);
 
     const elapsedMs = Math.round(performance.now() - started);
     const echoedReqId = res.headers.get('x-request-id') || clientReqId;
@@ -298,6 +305,7 @@ export async function apiRequest(path, { method = 'GET', body, token, headers = 
       payload: parsed,
     };
   } catch (err) {
+    clearTimeout(timer);
     if (err instanceof ApiError) {
       throw err;
     }

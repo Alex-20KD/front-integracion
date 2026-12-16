@@ -1,23 +1,54 @@
 @import "tailwindcss";
 
 @layer base {
-  body {
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-image:
-      radial-gradient(at 0% 0%, rgba(20, 184, 166, 0.07) 0px, transparent 48%),
-      radial-gradient(at 100% 0%, rgba(79, 70, 229, 0.06) 0px, transparent 45%);
-    background-attachment: fixed;
+  :root {
+    --clinical-canvas: #f3f6f9;
+    --clinical-card: #ffffff;
+    --clinical-border: #e2e8f0;
+    --clinical-teal: #0f766e;
   }
 
-  code, pre, .font-mono {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--clinical-canvas);
+    color: #0f172a;
+    text-rendering: optimizeLegibility;
+  }
+
+  code,
+  pre,
+  .font-mono {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 }
 
-@keyframes fadeSlideUp {
+/* Superficie hospitalaria limpia sin blur pesado en GPU */
+.clinical-panel {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
+}
+
+@keyframes shimmerPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.48;
+  }
+}
+
+.skeleton-pulse {
+  animation: shimmerPulse 1.35s ease-in-out infinite;
+  background-color: #e2e8f0;
+  border-radius: 0.5rem;
+}
+
+@keyframes subtleEnter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -26,13 +57,13 @@
 }
 
 .animate-fade-in {
-  animation: fadeSlideUp 0.24s ease-out both;
+  animation: subtleEnter 0.16s ease-out both;
 }
 
-/* Scrollbar clínico sutil */
+/* Scrollbar clínico discreto */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
   background: #f1f5f9;

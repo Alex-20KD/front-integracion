@@ -13,6 +13,7 @@ import {
 } from '../data/catalogs';
 import { apiRequest } from '../services/api';
 import AlertBanner from '../components/AlertBanner';
+import PageHeader from '../components/ui/PageHeader';
 
 export default function ReceptionPage() {
   const { isAuthenticated, role } = useAuth();
@@ -24,7 +25,6 @@ export default function ReceptionPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [dateFilter, setDateFilter] = useState('');
 
-  // Formulario nueva cita
   const [userId, setUserId] = useState('1');
   const [cedulaSearch, setCedulaSearch] = useState('');
   const [doctorId, setDoctorId] = useState('1');
@@ -97,74 +97,66 @@ export default function ReceptionPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs">
-        <span className="text-xs font-extrabold uppercase tracking-wider text-teal-700">
-          Paso 2 del Flujo Clínico · Rol requerido: reception
-        </span>
-        <h1 className="text-2xl font-extrabold text-slate-900 mt-1">
-          Recepción — Agendamiento y Gestión de Citas
-        </h1>
-        <p className="text-sm text-slate-600 mt-1">
-          Consume <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">GET/POST /api/reception/appointments</code>.
-          Vincula automáticamente el último triaje pendiente del paciente al confirmar el turno.
-        </p>
-      </div>
+      <PageHeader
+        badge="Estación 02 · Admisión"
+        code="Agenda Ambulatoria"
+        title="Admisión y Agendamiento de Consulta Externa"
+        description="Asigne turno médico a los pacientes valorados en triaje y supervise el estado de la agenda diaria."
+        icon={CalendarClock}
+      />
 
       {(!isAuthenticated || role !== 'reception') && (
-        <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
+        <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950">
           <div>
-            <strong>Control de acceso:</strong>{' '}
+            <strong>Permiso clínico requerido:</strong>{' '}
             {!isAuthenticated
-              ? 'Inicia sesión con el rol Recepción para listar y agendar citas.'
-              : `Estás autenticado como "${getRoleLabel(role)}" (${role}). Recepción requiere el rol "reception".`}
+              ? 'Inicie turno con perfil de Admisión / Recepción para gestionar citas.'
+              : `Su turno actual corresponde a "${getRoleLabel(role)}". Esta estación requiere perfil de Admisión.`}
           </div>
           <Link
             to="/login"
-            className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold"
+            className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold"
           >
-            Cambiar a Recepción
+            Cambiar a Admisión
           </Link>
         </div>
       )}
 
-      {/* KPIs rápidos del listado */}
+      {/* Resumen operativo de agenda */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
-          <p className="text-xs text-slate-500 font-medium">Total Citas</p>
+        <div className="clinical-panel p-4 border-l-4 border-l-slate-600">
+          <p className="text-xs text-slate-500 font-semibold">Total Turnos</p>
           <p className="text-2xl font-extrabold text-slate-900 mt-0.5">{stats.total}</p>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
-          <p className="text-xs text-sky-600 font-semibold">Programadas</p>
-          <p className="text-2xl font-extrabold text-sky-700 mt-0.5">{stats.scheduled}</p>
+        <div className="clinical-panel p-4 border-l-4 border-l-sky-600">
+          <p className="text-xs text-sky-700 font-semibold">En Espera / Programados</p>
+          <p className="text-2xl font-extrabold text-sky-800 mt-0.5">{stats.scheduled}</p>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
-          <p className="text-xs text-emerald-600 font-semibold">Completadas</p>
-          <p className="text-2xl font-extrabold text-emerald-700 mt-0.5">{stats.completed}</p>
+        <div className="clinical-panel p-4 border-l-4 border-l-emerald-600">
+          <p className="text-xs text-emerald-700 font-semibold">Atendidos</p>
+          <p className="text-2xl font-extrabold text-emerald-800 mt-0.5">{stats.completed}</p>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
-          <p className="text-xs text-teal-600 font-semibold">Con Triaje Vinculado</p>
-          <p className="text-2xl font-extrabold text-teal-700 mt-0.5">{stats.withTriage}</p>
+        <div className="clinical-panel p-4 border-l-4 border-l-teal-600">
+          <p className="text-xs text-teal-700 font-semibold">Con Triaje Vinculado</p>
+          <p className="text-2xl font-extrabold text-teal-800 mt-0.5">{stats.withTriage}</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Agendar cita para hoy */}
         <form
           onSubmit={handleCreateAppointment}
-          className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4"
+          className="clinical-panel p-6 space-y-4"
         >
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
-              <PlusCircle className="w-4 h-4" />
-            </div>
-            <h2 className="font-extrabold text-slate-900">Agendar Cita para Hoy</h2>
+            <PlusCircle className="w-4 h-4 text-teal-700" />
+            <h2 className="font-extrabold text-sm text-slate-900">Asignar Nuevo Turno (Hoy)</h2>
           </div>
 
           {createError && <AlertBanner error={createError} />}
           {createResult && (
             <AlertBanner
               type="success"
-              title="Cita médica confirmada"
+              title="Turno confirmado"
               message={createResult.message}
               requestId={createResult.requestId}
               upstreamAddr={createResult.upstreamAddr}
@@ -172,7 +164,7 @@ export default function ReceptionPage() {
           )}
 
           <div className="space-y-2">
-            <label className="block text-xs font-bold text-slate-700">Buscar por Cédula o Seleccionar Paciente</label>
+            <label className="block text-xs font-bold text-slate-700">Paciente (Cédula o Padrón)</label>
             <input
               type="text"
               value={cedulaSearch}
@@ -182,22 +174,22 @@ export default function ReceptionPage() {
                 const match = SEEDED_PATIENTS.find((p) => p.cedula === val.trim());
                 if (match) setUserId(String(match.id));
               }}
-              placeholder="Filtrar por cédula (ej. 0102030405)"
-              className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-xs font-mono"
+              placeholder="Buscar cédula (ej. 0102030405)"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono"
             />
             <select
               value={SEEDED_PATIENTS.some((p) => String(p.id) === String(userId)) ? userId : 'custom'}
               onChange={(e) => {
                 if (e.target.value !== 'custom') setUserId(e.target.value);
               }}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
             >
               {SEEDED_PATIENTS.map((p) => (
                 <option key={p.id} value={p.id}>
-                  #{p.id} · {p.nombres} ({p.cedula})
+                  HC #{p.id} · {p.nombres} ({p.cedula})
                 </option>
               ))}
-              <option value="custom">Ingresar otro ID manualmente</option>
+              <option value="custom">Ingresar otro N.° HC manualmente</option>
             </select>
             <input
               type="number"
@@ -205,26 +197,26 @@ export default function ReceptionPage() {
               required
               value={userId}
               onChange={(e) => setUserId(e.target.value)}
-              placeholder="ID del paciente (user_id)"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-teal-500"
+              placeholder="N.° Historia Clínica (ID)"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-teal-600"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">Médico Asignado</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">Profesional Médico</label>
             <select
               value={SEEDED_DOCTORS.some((d) => String(d.id) === String(doctorId)) ? doctorId : 'custom'}
               onChange={(e) => {
                 if (e.target.value !== 'custom') setDoctorId(e.target.value);
               }}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white mb-2 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white mb-2 focus:outline-none focus:ring-2 focus:ring-teal-600"
             >
               {SEEDED_DOCTORS.map((d) => (
                 <option key={d.id} value={d.id}>
-                  #{d.id} · {d.nombres} ({d.especialidad})
+                  {d.nombres} — {d.especialidad}
                 </option>
               ))}
-              <option value="custom">Otro ID de médico</option>
+              <option value="custom">Otro código de médico</option>
             </select>
             <input
               type="number"
@@ -232,13 +224,13 @@ export default function ReceptionPage() {
               required
               value={doctorId}
               onChange={(e) => setDoctorId(e.target.value)}
-              placeholder="ID del médico (doctor_id)"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-teal-500"
+              placeholder="Código del médico"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-teal-600"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">Horario disponible hoy</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">Bloque Horario Disponible</label>
             <div className="grid grid-cols-2 gap-2">
               {ALLOWED_APPOINTMENT_TIMES.map((slot) => (
                 <button
@@ -247,7 +239,7 @@ export default function ReceptionPage() {
                   onClick={() => setAppointmentTime(slot)}
                   className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-xs font-mono font-bold transition cursor-pointer ${
                     appointmentTime === slot
-                      ? 'border-teal-600 bg-teal-600 text-white shadow-xs'
+                      ? 'border-teal-700 bg-teal-700 text-white shadow-xs'
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                   }`}
                 >
@@ -261,19 +253,19 @@ export default function ReceptionPage() {
           <button
             type="submit"
             disabled={creating}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-teal-600 to-teal-700 hover:from-teal-700 hover:to-teal-800 disabled:opacity-60 text-white text-sm font-bold shadow-xs transition cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-sm font-bold shadow-xs transition cursor-pointer"
           >
             <CalendarClock className="w-4 h-4" />
-            <span>{creating ? 'Agendando...' : 'Confirmar Cita y Vincular Triaje'}</span>
+            <span>{creating ? 'Confirmando turno...' : 'Confirmar Cita Médica'}</span>
           </button>
         </form>
 
-        {/* Listado y filtros de citas */}
-        <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+        {/* Listado de agenda con skeleton loader */}
+        <div className="lg:col-span-2 clinical-panel p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Filter className="w-4 h-4 text-teal-600" />
-              <h2 className="font-extrabold text-slate-900">Listado General de Citas</h2>
+              <Filter className="w-4 h-4 text-teal-700" />
+              <h2 className="font-extrabold text-sm text-slate-900">Registro de Agenda de Consulta Externa</h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -283,8 +275,8 @@ export default function ReceptionPage() {
                 className="rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs bg-white font-medium"
               >
                 <option value="">Todos los estados</option>
-                <option value="scheduled">Programadas (scheduled)</option>
-                <option value="completed">Completadas (completed)</option>
+                <option value="scheduled">Programadas (En espera)</option>
+                <option value="completed">Atendidas (Finalizadas)</option>
               </select>
 
               <input
@@ -298,9 +290,9 @@ export default function ReceptionPage() {
                 <button
                   type="button"
                   onClick={() => setDateFilter('')}
-                  className="text-xs text-slate-500 hover:text-slate-800 px-1.5 cursor-pointer"
+                  className="text-xs text-slate-500 hover:text-slate-800 px-1 cursor-pointer"
                 >
-                  Limpiar fecha
+                  Todas
                 </button>
               )}
 
@@ -318,35 +310,48 @@ export default function ReceptionPage() {
 
           {listError && <AlertBanner error={listError} />}
 
-          {appointments.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center text-xs text-slate-500">
-              {loadingList ? 'Cargando citas desde el backend...' : 'No se encontraron citas con los filtros seleccionados.'}
+          {loadingList && appointments.length === 0 ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="p-4 rounded-xl border border-slate-200 space-y-2.5">
+                  <div className="flex justify-between">
+                    <div className="skeleton-pulse h-4 w-36" />
+                    <div className="skeleton-pulse h-4 w-28" />
+                  </div>
+                  <div className="skeleton-pulse h-3.5 w-3/4" />
+                  <div className="skeleton-pulse h-8 w-full" />
+                </div>
+              ))}
+            </div>
+          ) : appointments.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 p-10 text-center text-xs text-slate-500">
+              No existen turnos registrados con los criterios seleccionados.
             </div>
           ) : (
             <div className="space-y-3">
               {appointments.map((appt) => (
                 <div
                   key={appt.id}
-                  className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:shadow-2xs transition space-y-2.5 text-xs"
+                  className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white transition space-y-2.5 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-extrabold text-sm text-slate-900">Cita #{appt.id}</span>
+                      <span className="font-mono font-extrabold text-sm text-slate-900">Turno #{appt.id}</span>
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${
                           appt.status === 'completed'
                             ? 'bg-emerald-100 text-emerald-800'
                             : 'bg-sky-100 text-sky-800'
                         }`}
                       >
-                        {appt.status === 'completed' ? 'Completada' : 'Programada'}
+                        {appt.status === 'completed' ? 'Atendido' : 'En espera'}
                       </span>
                       {appt.vital_signs_id ? (
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800">
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 border border-teal-200 text-teal-800">
                           Triaje #{appt.vital_signs_id} vinculado
                         </span>
                       ) : (
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-600">
+                        <span className="px-2 py-0.5 rounded-md text-[10px] bg-slate-200/80 text-slate-600">
                           Sin triaje previo
                         </span>
                       )}
@@ -361,18 +366,18 @@ export default function ReceptionPage() {
                       <span className="font-bold text-slate-900">Paciente:</span> {getPatientDisplay(appt.user_id)}
                     </div>
                     <div>
-                      <span className="font-bold text-slate-900">Médico:</span> {getDoctorDisplay(appt.doctor_id)}
+                      <span className="font-bold text-slate-900">Especialista:</span> {getDoctorDisplay(appt.doctor_id)}
                     </div>
                   </div>
 
                   {appt.vital_signs && (
-                    <div className="mt-2 pt-2.5 border-t border-slate-200/80 text-[11px] text-slate-600 flex flex-wrap gap-x-4 gap-y-1 font-mono bg-white p-2.5 rounded-xl border border-slate-200/60">
+                    <div className="pt-2 border-t border-slate-200/80 text-[11px] text-slate-600 flex flex-wrap gap-x-4 gap-y-1 font-mono bg-white p-2.5 rounded-lg border border-slate-200/70">
                       <span>PA: {appt.vital_signs.blood_pressure}</span>
                       <span>FC: {appt.vital_signs.heart_rate} lpm</span>
                       <span>Temp: {appt.vital_signs.temperature} °C</span>
                       <span>Peso: {appt.vital_signs.weight_kg} kg</span>
                       <span className="font-sans text-slate-700 w-full pt-0.5">
-                        <strong>Motivo:</strong> {appt.vital_signs.reason_for_consultation}
+                        <strong>Motivo triaje:</strong> {appt.vital_signs.reason_for_consultation}
                       </span>
                     </div>
                   )}

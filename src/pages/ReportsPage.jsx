@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileBarChart2, FileText, RefreshCw, ShieldCheck } from 'lucide-react';
+import { FileBarChart2, FileText, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getRoleLabel } from '../data/catalogs';
 import { apiRequest } from '../services/api';
 import AlertBanner from '../components/AlertBanner';
+import PageHeader from '../components/ui/PageHeader';
 
 export default function ReportsPage() {
   const { isAuthenticated, role } = useAuth();
@@ -39,98 +40,120 @@ export default function ReportsPage() {
   }, [isAuthenticated, allowed, fetchReports]);
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <span className="text-xs font-extrabold uppercase tracking-wider text-teal-700">
-            Módulo de Reportes · Roles permitidos: doctor, reception
-          </span>
-          <h1 className="text-2xl font-extrabold text-slate-900 mt-1">Consulta de Reportes Clínicos</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Consume el endpoint protegido{' '}
-            <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">GET /api/reports</code> y verifica
-            autorización multi-rol en Laravel Sanctum.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {role === 'doctor' && (
-            <Link
-              to="/medico"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold"
+    <div className="space-y-5 animate-fade-in">
+      <PageHeader
+        badge="Gestión Clínica y Estadística"
+        code="PERFILES: MÉDICO / ADMISIÓN"
+        title="Reportes Operativos de Consulta Externa"
+        description="Consolidado institucional de productividad ambulatoria, control de admisiones y verificación de políticas de acceso por rol asistencial."
+        icon={FileBarChart2}
+        actions={
+          <>
+            {role === 'doctor' && (
+              <Link
+                to="/medico"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold transition"
+              >
+                <FileText className="w-4 h-4 text-teal-700" />
+                Formularios 002
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={fetchReports}
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-bold shadow-xs cursor-pointer transition"
             >
-              <FileText className="w-4 h-4" />
-              PDFs Formulario 002
-            </Link>
-          )}
-          <button
-            type="button"
-            onClick={fetchReports}
-            disabled={loading}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-bold shadow-xs cursor-pointer"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>Consultar /api/reports</span>
-          </button>
-        </div>
-      </div>
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Actualizar reporte</span>
+            </button>
+          </>
+        }
+      />
 
       {(!isAuthenticated || !allowed) && (
-        <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
-          <div>
-            <strong>Control de acceso:</strong>{' '}
-            {!isAuthenticated
-              ? 'Inicia sesión como Médico o Recepción para acceder a reportes.'
-              : `Tu rol actual "${getRoleLabel(role)}" (${role}) no tiene acceso a /api/reports.`}
+        <div className="clinical-panel p-4 border-l-4 border-l-amber-500 bg-amber-50/70 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950">
+          <div className="flex items-center gap-2.5">
+            <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              <strong>Perfil autorizado requerido:</strong>{' '}
+              {!isAuthenticated
+                ? 'Inicie sesión con perfil de Médico Tratante o Admisión/Recepción para consultar los reportes clínicos.'
+                : `Su sesión activa "${getRoleLabel(role)}" (${role}) no cuenta con privilegios para el módulo estadístico.`}
+            </span>
           </div>
-          <Link to="/login" className="px-3.5 py-1.5 rounded-xl bg-amber-600 text-white font-bold">
-            Cambiar sesión
+          <Link
+            to="/login"
+            className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold transition"
+          >
+            Cambiar credencial
           </Link>
         </div>
       )}
 
       {error && <AlertBanner error={error} />}
 
+      {loading && !result && (
+        <div className="clinical-panel p-6 space-y-3">
+          <div className="h-5 w-56 rounded skeleton-pulse" />
+          <div className="h-32 w-full rounded-xl skeleton-pulse" />
+        </div>
+      )}
+
       {result && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-3 animate-fade-in">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="clinical-panel p-5 sm:p-6 space-y-3.5 animate-fade-in">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
-              <FileBarChart2 className="w-5 h-5 text-teal-600" />
-              <h2 className="font-extrabold text-slate-900">Respuesta del Servidor ({result.message})</h2>
+              <FileBarChart2 className="w-5 h-5 text-teal-700" />
+              <h2 className="font-bold text-sm sm:text-base text-slate-900">
+                Consolidado Emitido ({result.message || 'OK'})
+              </h2>
             </div>
-            <div className="flex items-center gap-2 text-xs font-mono">
+            <div className="flex items-center gap-2 text-[11px] font-mono">
               {result.upstreamAddr && (
-                <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
-                  Upstream: {result.upstreamAddr}
+                <span className="px-2 py-0.5 rounded bg-teal-50 border border-teal-200 text-teal-800 font-semibold">
+                  Nodo: {result.upstreamAddr}
                 </span>
               )}
-              <span className="text-slate-400">Req-ID: {result.requestId}</span>
+              <span className="text-slate-400">ID: {result.requestId}</span>
             </div>
           </div>
-          <pre className="text-xs font-mono bg-slate-50 border border-slate-200 rounded-2xl p-4 overflow-x-auto text-slate-800">
+
+          <pre className="text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl p-4 overflow-x-auto text-slate-800 leading-relaxed">
             {JSON.stringify(result.data, null, 2)}
           </pre>
         </div>
       )}
 
-      {/* Matriz rápida de permisos RBAC verificables */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-3">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-teal-600" />
-          <h2 className="font-extrabold text-sm text-slate-900">Matriz de Autorización RBAC del Backend</h2>
+      {/* Matriz institucional de perfiles clínicos */}
+      <div className="clinical-panel p-5 sm:p-6 space-y-3.5">
+        <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+          <ShieldCheck className="w-4 h-4 text-teal-700" />
+          <h2 className="font-bold text-sm text-slate-900">
+            Niveles de Acceso Asistencial (Control de Roles Clínicos)
+          </h2>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-            <p className="font-bold text-slate-900">Enfermería (<code className="font-mono">nurse</code>)</p>
-            <p className="text-slate-600 mt-1">Acceso exclusivo a registro de signos vitales (<code className="font-mono">POST /api/triage/vital-signs</code>).</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
+          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200">
+            <p className="font-extrabold text-slate-900">01 · Enfermería de Triaje</p>
+            <p className="text-[11px] font-mono text-teal-700 mt-0.5">Rol: nurse</p>
+            <p className="text-slate-600 mt-1.5 leading-relaxed">
+              Toma y validación de constantes vitales, antropometría e ingreso inicial del motivo de consulta.
+            </p>
           </div>
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-            <p className="font-bold text-slate-900">Recepción (<code className="font-mono">reception</code>)</p>
-            <p className="text-slate-600 mt-1">Listado, filtros y agendamiento de citas (<code className="font-mono">/api/reception/appointments</code>) y <code className="font-mono">/api/reports</code>.</p>
+          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200">
+            <p className="font-extrabold text-slate-900">02 · Admisión y Recepción</p>
+            <p className="text-[11px] font-mono text-teal-700 mt-0.5">Rol: reception</p>
+            <p className="text-slate-600 mt-1.5 leading-relaxed">
+              Asignación de turnos médicos por franja horaria, control de agenda ambulatoria y acceso a reportes.
+            </p>
           </div>
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-            <p className="font-bold text-slate-900">Médico (<code className="font-mono">doctor</code>)</p>
-            <p className="text-slate-600 mt-1">Agenda propia (Policy), cierre clínico CIE-10, streaming PDF Formulario 002, historial y reportes.</p>
+          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200">
+            <p className="font-extrabold text-slate-900">03 · Médico Tratante</p>
+            <p className="text-[11px] font-mono text-teal-700 mt-0.5">Rol: doctor</p>
+            <p className="text-slate-600 mt-1.5 leading-relaxed">
+              Agenda propia del facultativo, cierre clínico CIE-10, emisión PDF del Formulario 002, expediente HCU y reportes.
+            </p>
           </div>
         </div>
       </div>
