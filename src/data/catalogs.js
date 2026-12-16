@@ -71,6 +71,11 @@ export const SEEDED_PATIENTS = [
   { id: 1, cedula: '0102030405', nombres: 'María García López', edad: 34, sexo: 'Femenino', contacto: '0991234567' },
   { id: 2, cedula: '0605040302', nombres: 'Juan Pérez Martínez', edad: 45, sexo: 'Masculino', contacto: '0987654321' },
   { id: 3, cedula: '1710203040', nombres: 'Ana Torres Ruiz', edad: 28, sexo: 'Femenino', contacto: '0976543210' },
+  { id: 4, cedula: '0923456781', nombres: 'Luis Fernando Castillo Vega', edad: 41, sexo: 'Masculino', contacto: '0981122334' },
+  { id: 5, cedula: '1804567892', nombres: 'Sofía Elizabeth Morales Paredes', edad: 31, sexo: 'Femenino', contacto: '0995566778' },
+  { id: 6, cedula: '1312345679', nombres: 'Carlos Andrés Jiménez Salazar', edad: 52, sexo: 'Masculino', contacto: '0967788990' },
+  { id: 7, cedula: '1723456785', nombres: 'Valentina Nicole Herrera Suárez', edad: 24, sexo: 'Femenino', contacto: '0956677889' },
+  { id: 8, cedula: '0704567893', nombres: 'Jorge Enrique Ramírez Ortiz', edad: 60, sexo: 'Masculino', contacto: '0944455667' },
 ];
 
 export const SEEDED_DOCTORS = [
